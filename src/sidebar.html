@@ -157,6 +157,24 @@
             margin-bottom: 15px;
         }
 
+        .activity-item {
+            padding: 8px 10px;
+            border-left: 3px solid #607d8b;
+            background: #f5f7f8;
+            border-radius: 4px;
+            margin-bottom: 8px;
+            font-size: 12px;
+        }
+
+        .activity-meta {
+            color: #666;
+            font-size: 11px;
+            margin-top: 3px;
+        }
+
+        .success-text { color: #2e7d32; font-weight: 600; }
+        .error-text { color: #c62828; font-weight: 600; }
+
         .status-card h3 {
             margin: 0 0 10px 0;
             font-size: 16px;
@@ -225,7 +243,7 @@
             display: inline-block;
             padding: 2px 6px;
             border-radius: 12px;
-            font-size: 10px;
+            font-size: 11px;
             font-weight: 500;
             color: white;
         }
@@ -281,7 +299,7 @@
             border-radius: 4px;
             border: 1px solid #ddd;
             font-family: monospace;
-            font-size: 10px;
+            font-size: 11px;
             word-break: break-all;
             margin-top: 5px;
         }
@@ -392,8 +410,32 @@
             </div>
 
             <div class="form-group">
-                <label for="shared-with">Share With (Email):</label>
-                <input type="email" id="shared-with" placeholder="user@example.com" required>
+                <label for="view-columns">Columns to include:</label>
+                <select id="view-columns" multiple size="6">
+                    <option value="">Select a source sheet first...</option>
+                </select>
+                <div class="info-box" style="margin-top: 8px;">
+                    Select nothing to include every column. Columns you leave out are never written into the view spreadsheet at all, so the recipient cannot unhide them.
+                </div>
+                <button type="button" class="btn btn-secondary" onclick="clearColumnSelection()">Include all columns</button>
+            </div>
+
+            <div class="form-group">
+                <label for="shared-with">Share With (Email, optional):</label>
+                <input type="email" id="shared-with" placeholder="user@example.com">
+            </div>
+
+            <div class="form-group">
+                <label for="access-level">Access Level:</label>
+                <select id="access-level">
+                    <option value="view" selected>View only (recommended)</option>
+                    <option value="comment">Comment</option>
+                    <option value="edit">Edit</option>
+                </select>
+            </div>
+
+            <div class="info-box">
+                <strong>Sharing sends data outside this spreadsheet.</strong> The filtered rows are copied into a new spreadsheet and that spreadsheet is shared with the address above. Leave the email blank to create the view without sharing it. You will be asked to confirm the recipient and access level before anything is shared.
             </div>
 
             <div class="form-group">
@@ -432,11 +474,45 @@
         <button class="btn" id="toggle-sync-btn" onclick="toggleAutoSync()">Loading...</button>
         <button class="btn btn-secondary" onclick="syncAllViews()">Manual Sync All Views</button>
 
+        <h4>Scheduled Distribution</h4>
+        <div class="info-box">
+            Syncs every active view on a schedule, then emails each recipient the links to the views already shared with them. It never grants access to anyone new.
+        </div>
+
+        <div class="form-group">
+            <label for="distribution-enabled">Scheduled distribution:</label>
+            <select id="distribution-enabled">
+                <option value="no">Off</option>
+                <option value="yes">On</option>
+            </select>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label for="distribution-frequency">How often:</label>
+                <select id="distribution-frequency">
+                    <option value="daily">Daily</option>
+                    <option value="weekly">Weekly (Mondays)</option>
+                    <option value="monthly">Monthly (1st)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="distribution-hour">Hour of day:</label>
+                <select id="distribution-hour"></select>
+            </div>
+        </div>
+
+        <button class="btn" onclick="saveDistributionSchedule()">Save Distribution Schedule</button>
+        <button class="btn btn-secondary" onclick="distributeNow()">Distribute Now</button>
+        <div id="distribution-message"></div>
+
         <h4>System Information</h4>
         <div id="system-info" class="loading">Loading system information...</div>
     </div>
 
     <script>
+        function escapeHtml(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
         let currentData = {
             systemStatus: null,
             smartViews: [],
@@ -472,11 +548,49 @@
 
         function loadDashboard() {
             document.getElementById('system-status').innerHTML = '<div class="loading">Loading system status...</div>';
+            document.getElementById('recent-activity').innerHTML = '<div class="loading">Loading recent activity...</div>';
 
             google.script.run
                 .withSuccessHandler(displaySystemStatus)
                 .withFailureHandler(showError)
                 .getSystemStatus();
+
+            google.script.run
+                .withSuccessHandler(displayRecentActivity)
+                .withFailureHandler(function (error) {
+                    document.getElementById('recent-activity').innerHTML =
+                        `<div class="error">Could not load recent activity: ${escapeHtml(error.message)}</div>`;
+                })
+                .getRecentActivity(10);
+        }
+
+        function displayRecentActivity(result) {
+            const container = document.getElementById('recent-activity');
+
+            if (!result || !result.success) {
+                container.innerHTML = `<div class="error">Could not load recent activity: ${escapeHtml((result && result.error) || 'Unknown error')}</div>`;
+                return;
+            }
+
+            if (!result.activity.length) {
+                container.innerHTML = '<p>No sync activity recorded yet.</p>';
+                return;
+            }
+
+            container.innerHTML = result.activity.map(function (entry) {
+                const failed = String(entry.status).toLowerCase() !== 'success';
+                const detail = failed && entry.errorMessage
+                    ? escapeHtml(entry.errorMessage)
+                    : `${escapeHtml(entry.recordsSynced)} records`;
+                return `
+                    <div class="activity-item">
+                        <strong>${escapeHtml(entry.viewName || 'Unknown view')}</strong>
+                        &mdash; ${escapeHtml(entry.action)}
+                        <span class="${failed ? 'error-text' : 'success-text'}">${escapeHtml(entry.status)}</span>
+                        <div class="activity-meta">${escapeHtml(entry.timestamp)} &middot; ${detail} &middot; ${escapeHtml(entry.triggerType || 'manual')}</div>
+                    </div>
+                `;
+            }).join('');
         }
 
         function displaySystemStatus(result) {
@@ -487,20 +601,20 @@
                 statusContainer.innerHTML = `
                     <div class="status-grid">
                         <div class="stat-item">
-                            <h4>${status.totalViews}</h4>
+                            <h4>${escapeHtml(status.totalViews)}</h4>
                             <p>Total Views</p>
                         </div>
                         <div class="stat-item">
-                            <h4>${status.activeViews}</h4>
+                            <h4>${escapeHtml(status.activeViews)}</h4>
                             <p>Active Views</p>
                         </div>
                     </div>
                     <p><strong>Auto-Sync:</strong> ${status.autoSyncEnabled ? 'Enabled' : 'Disabled'}</p>
-                    <p><strong>Last Sync:</strong> ${status.lastSync || 'Never'}</p>
+                    <p><strong>Last Sync:</strong> ${escapeHtml(status.lastSync || 'Never')}</p>
                 `;
                 currentData.systemStatus = status;
             } else {
-                statusContainer.innerHTML = `<div class="error">Error loading status: ${result.error}</div>`;
+                statusContainer.innerHTML = `<div class="error">Error loading status: ${escapeHtml(result.error)}</div>`;
             }
         }
 
@@ -517,7 +631,7 @@
             if (result.success) {
                 currentData.availableSheets = result.sheets;
                 sheetSelect.innerHTML = '<option value="">Select a sheet...</option>' +
-                    result.sheets.map(sheet => `<option value="${sheet}">${sheet}</option>`).join('');
+                    result.sheets.map(sheet => `<option value="${escapeHtml(sheet)}">${escapeHtml(sheet)}</option>`).join('');
             } else {
                 sheetSelect.innerHTML = '<option value="">Error loading sheets</option>';
             }
@@ -535,13 +649,32 @@
 
         function populateColumns(result) {
             const columnSelect = document.getElementById('filter-column');
+            const includeSelect = document.getElementById('view-columns');
 
             if (result.success) {
                 columnSelect.innerHTML = '<option value="">Select a column...</option>' +
-                    result.columns.map(col => `<option value="${col}">${col}</option>`).join('');
+                    result.columns.map(col => `<option value="${escapeHtml(col)}">${escapeHtml(col)}</option>`).join('');
+                includeSelect.innerHTML =
+                    result.columns.map(col => `<option value="${escapeHtml(col)}">${escapeHtml(col)}</option>`).join('');
             } else {
                 columnSelect.innerHTML = '<option value="">Error loading columns</option>';
+                includeSelect.innerHTML = '<option value="">Error loading columns</option>';
             }
+        }
+
+        // Deselecting everything means "include all columns"
+        function clearColumnSelection() {
+            const includeSelect = document.getElementById('view-columns');
+            Array.prototype.forEach.call(includeSelect.options, function (option) {
+                option.selected = false;
+            });
+        }
+
+        function getSelectedColumns() {
+            const includeSelect = document.getElementById('view-columns');
+            return Array.prototype.filter.call(includeSelect.options, function (option) {
+                return option.selected && option.value;
+            }).map(function (option) { return option.value; });
         }
 
         // Update filter preview when inputs change
@@ -567,7 +700,7 @@
                     'less_than': 'is less than'
                 };
 
-                preview.innerHTML = `<strong>Filter Preview:</strong> Show rows where "${column}" ${typeMap[type]} "${value}"`;
+                preview.innerHTML = `<strong>Filter Preview:</strong> Show rows where "${escapeHtml(column)}" ${typeMap[type]} "${escapeHtml(value)}"`;
             } else {
                 preview.innerHTML = '<strong>Filter Preview:</strong> No filter configured';
             }
@@ -576,13 +709,42 @@
         document.getElementById('view-form').addEventListener('submit', function(e) {
             e.preventDefault();
 
+            const sharedWith = document.getElementById('shared-with').value.trim();
+            const accessLevel = document.getElementById('access-level').value;
+            const columns = getSelectedColumns();
+
+            // Nothing leaves this spreadsheet without an explicit confirmation
+            let shareConfirmed = false;
+            if (sharedWith) {
+                const levelLabel = accessLevel === 'edit'
+                    ? 'EDIT (they can change the data)'
+                    : accessLevel === 'comment' ? 'comment' : 'view only';
+                const columnLabel = columns.length
+                    ? columns.length + ' selected column(s): ' + columns.join(', ')
+                    : 'every column of the source sheet';
+                shareConfirmed = confirm(
+                    'Share this filtered data with ' + sharedWith + '?\n\n' +
+                    'Access level: ' + levelLabel + '\n' +
+                    'Columns included: ' + columnLabel + '\n\n' +
+                    'A new spreadsheet containing the matching rows will be created and shared with this address.'
+                );
+                if (!shareConfirmed) {
+                    document.getElementById('create-message').innerHTML =
+                        '<div class="error">View not created — sharing was cancelled.</div>';
+                    return;
+                }
+            }
+
             const viewData = {
                 viewName: document.getElementById('view-name').value,
                 sourceSheet: document.getElementById('source-sheet').value,
                 filterColumn: document.getElementById('filter-column').value,
                 filterType: document.getElementById('filter-type').value,
                 filterValue: document.getElementById('filter-value').value,
-                sharedWith: document.getElementById('shared-with').value,
+                columns: columns,
+                sharedWith: sharedWith,
+                accessLevel: accessLevel,
+                shareConfirmed: shareConfirmed,
                 notes: document.getElementById('view-notes').value
             };
 
@@ -599,17 +761,25 @@
             const messageDiv = document.getElementById('create-message');
 
             if (result.success) {
+                const safeUrl = /^https:\/\/docs\.google\.com\//.test(String(result.spreadsheetUrl || '')) ? result.spreadsheetUrl : '';
+                const shareLine = result.shareError
+                    ? `<strong>Sharing failed:</strong> ${escapeHtml(result.shareError)}<br>`
+                    : result.sharedWith
+                        ? `<strong>Shared with:</strong> ${escapeHtml(result.sharedWith)} (${escapeHtml(result.accessLevel)})<br>`
+                        : '<strong>Not shared</strong> — no recipient was given.<br>';
                 messageDiv.innerHTML = `
                     <div class="success">
                         Smart view created successfully!<br>
-                        <strong>View ID:</strong> ${result.viewId}<br>
-                        <strong>Records Shared:</strong> ${result.recordsShared}
-                        <div class="view-url">${result.spreadsheetUrl}</div>
+                        <strong>View ID:</strong> ${escapeHtml(result.viewId)}<br>
+                        <strong>Rows copied:</strong> ${escapeHtml(result.recordsShared)}<br>
+                        <strong>Columns included:</strong> ${escapeHtml((result.columnsShared || []).join(', '))}${result.columnsHidden ? escapeHtml(' (' + result.columnsHidden + ' column(s) left out)') : ''}<br>
+                        ${shareLine}
+                        <div class="view-url">${escapeHtml(safeUrl)}</div>
                     </div>
                 `;
                 document.getElementById('view-form').reset();
             } else {
-                messageDiv.innerHTML = `<div class="error">Error creating view: ${result.error}</div>`;
+                messageDiv.innerHTML = `<div class="error">Error creating view: ${escapeHtml(result.error)}</div>`;
             }
         }
 
@@ -631,15 +801,15 @@
                 if (result.views && result.views.length > 0) {
                     viewsList.innerHTML = result.views.map(view => `
                         <div class="view-item">
-                            <h4>${view['View Name']}</h4>
-                            <p><strong>Source:</strong> ${view['Source Sheet']} | <strong>Filter:</strong> ${view['Filter Column']} ${view['Filter Type']} "${view['Filter Value']}"</p>
-                            <p><strong>Shared with:</strong> ${view['Shared With']}</p>
-                            <p><strong>Status:</strong> <span class="status-badge status-${view.Status.toLowerCase()}">${view.Status}</span></p>
-                            <p><strong>Last Sync:</strong> ${view['Last Sync'] || 'Never'}</p>
+                            <h4>${escapeHtml(view['View Name'])}</h4>
+                            <p><strong>Source:</strong> ${escapeHtml(view['Source Sheet'])} | <strong>Filter:</strong> ${escapeHtml(view['Filter Column'])} ${escapeHtml(view['Filter Type'])} "${escapeHtml(view['Filter Value'])}"</p>
+                            <p><strong>Shared with:</strong> ${escapeHtml(view['Shared With'])}</p>
+                            <p><strong>Status:</strong> <span class="status-badge status-${escapeHtml(String(view.Status || '').toLowerCase())}">${escapeHtml(view.Status)}</span></p>
+                            <p><strong>Last Sync:</strong> ${escapeHtml(view['Last Sync'] || 'Never')}</p>
                             <div class="view-actions">
-                                <button class="btn btn-small" onclick="syncView('${view['View ID']}')">Sync Now</button>
-                                <button class="btn btn-small btn-secondary" onclick="openView('${view['View Spreadsheet ID']}')">Open View</button>
-                                <button class="btn btn-small btn-danger" onclick="deleteView('${view['View ID']}')">Delete</button>
+                                <button class="btn btn-small" onclick="syncView('${escapeHtml(view['View ID'])}')">Sync Now</button>
+                                <button class="btn btn-small btn-secondary" onclick="openView('${escapeHtml(view['View Spreadsheet ID'])}')">Open View</button>
+                                <button class="btn btn-small btn-danger" onclick="deleteView('${escapeHtml(view['View ID'])}')">Delete</button>
                             </div>
                         </div>
                     `).join('');
@@ -647,7 +817,7 @@
                     viewsList.innerHTML = '<div class="view-item">No smart views found. Create your first view!</div>';
                 }
             } else {
-                viewsList.innerHTML = `<div class="error">Error loading views: ${result.error}</div>`;
+                viewsList.innerHTML = `<div class="error">Error loading views: ${escapeHtml(result.error)}</div>`;
             }
         }
 
@@ -665,15 +835,20 @@
             const messageDiv = document.getElementById('manage-message');
 
             if (result.success) {
-                messageDiv.innerHTML = `<div class="success">View synced successfully! ${result.recordsSynced} records updated.</div>`;
+                messageDiv.innerHTML = `<div class="success">View synced successfully! ${escapeHtml(result.recordsSynced)} records updated.</div>`;
                 loadSmartViews(); // Refresh the list
             } else {
-                messageDiv.innerHTML = `<div class="error">Error syncing view: ${result.error}</div>`;
+                messageDiv.innerHTML = `<div class="error">Error syncing view: ${escapeHtml(result.error)}</div>`;
             }
         }
 
         function openView(spreadsheetId) {
-            window.open(`https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit`, '_blank');
+            const id = String(spreadsheetId || '');
+            if (!/^[A-Za-z0-9_-]+$/.test(id)) {
+                showError('Invalid view spreadsheet ID');
+                return;
+            }
+            window.open(`https://docs.google.com/spreadsheets/d/${encodeURIComponent(id)}/edit`, '_blank');
         }
 
         function deleteView(viewId) {
@@ -692,10 +867,11 @@
             const messageDiv = document.getElementById('manage-message');
 
             if (result.success) {
-                messageDiv.innerHTML = '<div class="success">View deleted successfully!</div>';
+                const cls = result.fileTrashed ? 'success' : 'error';
+                messageDiv.innerHTML = `<div class="${cls}">${escapeHtml(result.message || 'View deleted.')}</div>`;
                 loadSmartViews(); // Refresh the list
             } else {
-                messageDiv.innerHTML = `<div class="error">Error deleting view: ${result.error}</div>`;
+                messageDiv.innerHTML = `<div class="error">Error deleting view: ${escapeHtml(result.error)}</div>`;
             }
         }
 
@@ -719,9 +895,9 @@
 
             if (messageDiv) {
                 if (result.success) {
-                    messageDiv.innerHTML = `<div class="success">${result.message}</div>`;
+                    messageDiv.innerHTML = `<div class="success">${escapeHtml(result.message)}</div>`;
                 } else {
-                    messageDiv.innerHTML = `<div class="error">Error syncing views: ${result.error}</div>`;
+                    messageDiv.innerHTML = `<div class="error">Error syncing views: ${escapeHtml(result.error)}</div>`;
                 }
             }
 
@@ -735,10 +911,68 @@
         }
 
         function loadSettings() {
+            buildDistributionHours();
+
             google.script.run
                 .withSuccessHandler(displaySettings)
                 .withFailureHandler(showError)
                 .getSystemStatus();
+
+            google.script.run
+                .withSuccessHandler(function (schedule) {
+                    if (!schedule) return;
+                    document.getElementById('distribution-enabled').value = schedule.enabled ? 'yes' : 'no';
+                    document.getElementById('distribution-frequency').value = schedule.frequency || 'weekly';
+                    document.getElementById('distribution-hour').value = String(schedule.hour === undefined ? 8 : schedule.hour);
+                })
+                .withFailureHandler(showError)
+                .getDistributionSchedule();
+        }
+
+        // The distribution hour is the user's choice, in the spreadsheet's zone
+        function buildDistributionHours() {
+            const select = document.getElementById('distribution-hour');
+            if (select.options.length > 0) return;
+
+            let html = '';
+            for (let hour = 0; hour < 24; hour++) {
+                const label = (hour < 10 ? '0' + hour : String(hour)) + ':00';
+                html += '<option value="' + hour + '">' + label + '</option>';
+            }
+            select.innerHTML = html;
+            select.value = '8';
+        }
+
+        function saveDistributionSchedule() {
+            const messageDiv = document.getElementById('distribution-message');
+            messageDiv.innerHTML = '<div class="loading">Saving distribution schedule...</div>';
+
+            google.script.run
+                .withSuccessHandler(function (result) {
+                    messageDiv.innerHTML = result.success
+                        ? `<div class="success">${escapeHtml(result.message)}</div>`
+                        : `<div class="error">${escapeHtml(result.error)}</div>`;
+                })
+                .withFailureHandler(showError)
+                .scheduleViewDistribution({
+                    enabled: document.getElementById('distribution-enabled').value === 'yes',
+                    frequency: document.getElementById('distribution-frequency').value,
+                    hour: parseInt(document.getElementById('distribution-hour').value, 10)
+                });
+        }
+
+        function distributeNow() {
+            const messageDiv = document.getElementById('distribution-message');
+            messageDiv.innerHTML = '<div class="loading">Syncing and distributing views...</div>';
+
+            google.script.run
+                .withSuccessHandler(function (result) {
+                    messageDiv.innerHTML = result.success
+                        ? `<div class="success">${escapeHtml(result.message)}</div>`
+                        : `<div class="error">${escapeHtml(result.error)}</div>`;
+                })
+                .withFailureHandler(showError)
+                .distributeViews(true);
         }
 
         function displaySettings(result) {
@@ -764,10 +998,10 @@
 
                 // Update system info
                 systemInfo.innerHTML = `
-                    <p><strong>Master Sheet ID:</strong> ${status.masterSheetId}</p>
-                    <p><strong>Total Views:</strong> ${status.totalViews}</p>
-                    <p><strong>Active Views:</strong> ${status.activeViews}</p>
-                    <p><strong>Last Auto-Sync:</strong> ${status.lastSync || 'Never'}</p>
+                    <p><strong>Master Sheet ID:</strong> ${escapeHtml(status.masterSheetId)}</p>
+                    <p><strong>Total Views:</strong> ${escapeHtml(status.totalViews)}</p>
+                    <p><strong>Active Views:</strong> ${escapeHtml(status.activeViews)}</p>
+                    <p><strong>Last Auto-Sync:</strong> ${escapeHtml(status.lastSync || 'Never')}</p>
                 `;
 
                 currentData.systemStatus = status;
@@ -800,7 +1034,7 @@
                 messageDiv.innerHTML = '<div class="success">Auto-sync settings updated successfully!</div>';
                 loadSettings(); // Refresh settings
             } else {
-                messageDiv.innerHTML = `<div class="error">Error updating settings: ${result.error}</div>`;
+                messageDiv.innerHTML = `<div class="error">Error updating settings: ${escapeHtml(result.error)}</div>`;
             }
         }
 
@@ -815,7 +1049,7 @@
             const messageDiv = activeTab.querySelector('[id$="-message"]') || activeTab;
 
             if (messageDiv) {
-                messageDiv.innerHTML = `<div class="error">An error occurred: ${error.toString()}</div>`;
+                messageDiv.innerHTML = `<div class="error">An error occurred: ${escapeHtml(error.toString())}</div>`;
             }
         }
 

@@ -11,12 +11,22 @@ ViewPort is a Google Sheets add-on that allows you to share specific slices of y
 *   **Smart View Creation:**
     *   Create a new smart view by defining a set of filter criteria (e.g., "show all rows where the 'Owner' column is 'john@example.com'").
     *   Each smart view is a separate, new spreadsheet that is automatically generated and shared with the specified user.
+*   **Column-Level Permissions:**
+    *   Choose which columns a view includes. Columns you leave out are never written into the generated spreadsheet at all — they are not hidden there, they are absent — so a recipient has nothing to unhide.
+    *   The chosen column list is stored with the view and is re-applied on every sync, including the header row, so a column added to the master sheet does not leak into an existing restricted view.
+    *   Selecting nothing means every column, which is how views behaved before this option existed; existing views keep that behaviour.
 *   **Automatic Syncing:**
     *   The data in the smart views is automatically kept in sync with the master sheet.
     *   You can set the sync to run on a schedule (e.g., every hour) or trigger it manually.
+*   **Scheduled Distribution:**
+    *   Sync every active view daily, weekly (Mondays) or monthly (the 1st) at an hour you choose, interpreted in this spreadsheet's time zone, then email each recipient the links to the views already shared with them.
+    *   Distribution never grants access to anyone: it only notifies people who are already on a view's Shared With address.
 *   **Access Control:**
+    *   Sharing is optional and defaults to **view only**. Comment and edit access must be selected deliberately, and every share requires an explicit confirmation naming the recipient and the access level before the view is created.
+    *   Leave the email blank to create a view without sharing it at all.
     *   Easily manage who has access to each smart view.
     *   Revoke access to a smart view at any time.
+    *   Deleting a view only trashes the generated spreadsheet if its Drive file name still matches the recorded view name, so a tampered ID in the hidden `_ViewPort_Config` sheet cannot be used to trash an unrelated file.
 
 ## 3. Technical Stack
 
