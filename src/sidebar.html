@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <base target="_top">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f5f5f5;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #607d8b, #90a4ae);
+            color: white;
+            padding: 15px;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .header h1 {
+            margin: 0;
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        .header p {
+            margin: 5px 0 0 0;
+            opacity: 0.9;
+            font-size: 12px;
+        }
+
+        .tabs {
+            display: flex;
+            background-color: white;
+            border-bottom: 1px solid #ddd;
+            overflow-x: auto;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 12px 8px;
+            text-align: center;
+            background-color: #f8f9fa;
+            border: none;
+            cursor: pointer;
+            border-right: 1px solid #ddd;
+            font-size: 11px;
+            font-weight: 500;
+            white-space: nowrap;
+            transition: all 0.3s ease;
+        }
+
+        .tab:hover {
+            background-color: #607d8b;
+            color: white;
+        }
+
+        .tab.active {
+            background-color: #607d8b;
+            color: white;
+        }
+
+        .tab-content {
+            display: none;
+            padding: 15px;
+            background-color: white;
+            min-height: 400px;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+            color: #333;
+            font-size: 12px;
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 12px;
+            box-sizing: border-box;
+        }
+
+        .form-group textarea {
+            height: 60px;
+            resize: vertical;
+        }
+
+        .btn {
+            background-color: #607d8b;
+            color: white;
+            padding: 10px 15px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 500;
+            width: 100%;
+            margin-bottom: 10px;
+            transition: background-color 0.3s ease;
+        }
+
+        .btn:hover {
+            background-color: #546e7a;
+        }
+
+        .btn-small {
+            width: auto;
+            padding: 5px 10px;
+            margin: 0 5px 5px 0;
+            font-size: 11px;
+        }
+
+        .btn-danger {
+            background-color: #f44336;
+        }
+
+        .btn-danger:hover {
+            background-color: #d32f2f;
+        }
+
+        .btn-success {
+            background-color: #4caf50;
+        }
+
+        .btn-success:hover {
+            background-color: #388e3c;
+        }
+
+        .btn-secondary {
+            background-color: #6c757d;
+        }
+
+        .btn-secondary:hover {
+            background-color: #5a6268;
+        }
+
+        .status-card {
+            background: linear-gradient(135deg, #607d8b, #90a4ae);
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+
+        .status-card h3 {
+            margin: 0 0 10px 0;
+            font-size: 16px;
+        }
+
+        .status-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .stat-item {
+            background-color: rgba(255,255,255,0.1);
+            padding: 10px;
+            border-radius: 4px;
+            text-align: center;
+        }
+
+        .stat-item h4 {
+            margin: 0;
+            font-size: 20px;
+            font-weight: bold;
+        }
+
+        .stat-item p {
+            margin: 5px 0 0 0;
+            font-size: 11px;
+            opacity: 0.9;
+        }
+
+        .views-list {
+            max-height: 300px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            margin-bottom: 15px;
+        }
+
+        .view-item {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            font-size: 11px;
+        }
+
+        .view-item:last-child {
+            border-bottom: none;
+        }
+
+        .view-item h4 {
+            margin: 0 0 5px 0;
+            color: #607d8b;
+            font-size: 13px;
+        }
+
+        .view-item p {
+            margin: 2px 0;
+            color: #666;
+        }
+
+        .view-actions {
+            margin-top: 8px;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 12px;
+            font-size: 10px;
+            font-weight: 500;
+            color: white;
+        }
+
+        .status-active { background-color: #4caf50; }
+        .status-inactive { background-color: #9e9e9e; }
+        .status-error { background-color: #f44336; }
+        .status-syncing { background-color: #ff9800; }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+            font-style: italic;
+        }
+
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            font-size: 12px;
+        }
+
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            font-size: 12px;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .info-box {
+            background-color: #e3f2fd;
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            font-size: 12px;
+            color: #1565c0;
+        }
+
+        .view-url {
+            background-color: #f5f5f5;
+            padding: 8px;
+            border-radius: 4px;
+            border: 1px solid #ddd;
+            font-family: monospace;
+            font-size: 10px;
+            word-break: break-all;
+            margin-top: 5px;
+        }
+
+        .sync-status {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            margin-bottom: 15px;
+        }
+
+        .sync-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: #9e9e9e;
+        }
+
+        .sync-indicator.enabled {
+            background-color: #4caf50;
+        }
+
+        .filter-preview {
+            background-color: #f9f9f9;
+            padding: 10px;
+            border-radius: 4px;
+            border: 1px solid #ddd;
+            margin-top: 10px;
+            font-size: 11px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>ViewPort</h1>
+        <p>Smart Data Views & Sharing</p>
+    </div>
+
+    <div class="tabs">
+        <button class="tab active" onclick="showTab('dashboard')">Dashboard</button>
+        <button class="tab" onclick="showTab('create')">Create View</button>
+        <button class="tab" onclick="showTab('manage')">Manage Views</button>
+        <button class="tab" onclick="showTab('settings')">Settings</button>
+    </div>
+
+    <div id="dashboard" class="tab-content active">
+        <div class="status-card">
+            <h3>System Status</h3>
+            <div id="system-status" class="loading">Loading system status...</div>
+        </div>
+
+        <h3>Recent Activity</h3>
+        <div id="recent-activity" class="loading">Loading recent activity...</div>
+
+        <button class="btn" onclick="refreshDashboard()">Refresh Dashboard</button>
+        <button class="btn btn-success" onclick="syncAllViews()">Sync All Views Now</button>
+    </div>
+
+    <div id="create" class="tab-content">
+        <h3>Create Smart View</h3>
+        <div id="create-message"></div>
+
+        <div class="info-box">
+            <strong>Smart Views</strong> allow you to share filtered subsets of your data with specific users. Each view is a separate spreadsheet that stays in sync with your master data.
+        </div>
+
+        <form id="view-form">
+            <div class="form-group">
+                <label for="view-name">View Name:</label>
+                <input type="text" id="view-name" placeholder="e.g., John's Tasks, Q1 Sales Data" required>
+            </div>
+
+            <div class="form-group">
+                <label for="source-sheet">Source Sheet:</label>
+                <select id="source-sheet" required>
+                    <option value="">Loading sheets...</option>
+                </select>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="filter-column">Filter Column:</label>
+                    <select id="filter-column" required>
+                        <option value="">Select column...</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="filter-type">Filter Type:</label>
+                    <select id="filter-type" required>
+                        <option value="equals">Equals</option>
+                        <option value="contains">Contains</option>
+                        <option value="starts_with">Starts With</option>
+                        <option value="ends_with">Ends With</option>
+                        <option value="not_equals">Not Equals</option>
+                        <option value="greater_than">Greater Than</option>
+                        <option value="less_than">Less Than</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="filter-value">Filter Value:</label>
+                <input type="text" id="filter-value" placeholder="Value to filter by" required>
+            </div>
+
+            <div class="filter-preview" id="filter-preview">
+                <strong>Filter Preview:</strong> No filter configured
+            </div>
+
+            <div class="form-group">
+                <label for="shared-with">Share With (Email):</label>
+                <input type="email" id="shared-with" placeholder="user@example.com" required>
+            </div>
+
+            <div class="form-group">
+                <label for="view-notes">Notes (Optional):</label>
+                <textarea id="view-notes" placeholder="Description or additional information about this view..."></textarea>
+            </div>
+
+            <button type="submit" class="btn">Create Smart View</button>
+        </form>
+    </div>
+
+    <div id="manage" class="tab-content">
+        <h3>Manage Smart Views</h3>
+        <div id="manage-message"></div>
+
+        <div class="views-list" id="views-list">
+            <div class="loading">Loading smart views...</div>
+        </div>
+
+        <button class="btn btn-secondary" onclick="loadSmartViews()">Refresh Views List</button>
+    </div>
+
+    <div id="settings" class="tab-content">
+        <h3>Auto-Sync Settings</h3>
+        <div id="settings-message"></div>
+
+        <div class="sync-status">
+            <div class="sync-indicator" id="sync-indicator"></div>
+            <span id="sync-status-text">Loading sync status...</span>
+        </div>
+
+        <div class="info-box">
+            <strong>Auto-Sync:</strong> When enabled, all active smart views will automatically sync with the master data every hour. You can also trigger manual syncs at any time.
+        </div>
+
+        <button class="btn" id="toggle-sync-btn" onclick="toggleAutoSync()">Loading...</button>
+        <button class="btn btn-secondary" onclick="syncAllViews()">Manual Sync All Views</button>
+
+        <h4>System Information</h4>
+        <div id="system-info" class="loading">Loading system information...</div>
+    </div>
+
+    <script>
+        let currentData = {
+            systemStatus: null,
+            smartViews: [],
+            availableSheets: []
+        };
+
+        function showTab(tabName) {
+            // Hide all tab contents
+            const contents = document.querySelectorAll('.tab-content');
+            contents.forEach(content => content.classList.remove('active'));
+
+            // Remove active class from all tabs
+            const tabs = document.querySelectorAll('.tab');
+            tabs.forEach(tab => tab.classList.remove('active'));
+
+            // Show selected tab content
+            document.getElementById(tabName).classList.add('active');
+
+            // Add active class to clicked tab
+            event.target.classList.add('active');
+
+            // Load data for specific tabs
+            if (tabName === 'dashboard') {
+                loadDashboard();
+            } else if (tabName === 'create') {
+                loadCreateForm();
+            } else if (tabName === 'manage') {
+                loadSmartViews();
+            } else if (tabName === 'settings') {
+                loadSettings();
+            }
+        }
+
+        function loadDashboard() {
+            document.getElementById('system-status').innerHTML = '<div class="loading">Loading system status...</div>';
+
+            google.script.run
+                .withSuccessHandler(displaySystemStatus)
+                .withFailureHandler(showError)
+                .getSystemStatus();
+        }
+
+        function displaySystemStatus(result) {
+            const statusContainer = document.getElementById('system-status');
+
+            if (result.success) {
+                const status = result.status;
+                statusContainer.innerHTML = `
+                    <div class="status-grid">
+                        <div class="stat-item">
+                            <h4>${status.totalViews}</h4>
+                            <p>Total Views</p>
+                        </div>
+                        <div class="stat-item">
+                            <h4>${status.activeViews}</h4>
+                            <p>Active Views</p>
+                        </div>
+                    </div>
+                    <p><strong>Auto-Sync:</strong> ${status.autoSyncEnabled ? 'Enabled' : 'Disabled'}</p>
+                    <p><strong>Last Sync:</strong> ${status.lastSync || 'Never'}</p>
+                `;
+                currentData.systemStatus = status;
+            } else {
+                statusContainer.innerHTML = `<div class="error">Error loading status: ${result.error}</div>`;
+            }
+        }
+
+        function loadCreateForm() {
+            google.script.run
+                .withSuccessHandler(populateSheets)
+                .withFailureHandler(showError)
+                .getAvailableSheets();
+        }
+
+        function populateSheets(result) {
+            const sheetSelect = document.getElementById('source-sheet');
+
+            if (result.success) {
+                currentData.availableSheets = result.sheets;
+                sheetSelect.innerHTML = '<option value="">Select a sheet...</option>' +
+                    result.sheets.map(sheet => `<option value="${sheet}">${sheet}</option>`).join('');
+            } else {
+                sheetSelect.innerHTML = '<option value="">Error loading sheets</option>';
+            }
+        }
+
+        document.getElementById('source-sheet').addEventListener('change', function() {
+            const sheetName = this.value;
+            if (sheetName) {
+                google.script.run
+                    .withSuccessHandler(populateColumns)
+                    .withFailureHandler(showError)
+                    .getSheetColumns(sheetName);
+            }
+        });
+
+        function populateColumns(result) {
+            const columnSelect = document.getElementById('filter-column');
+
+            if (result.success) {
+                columnSelect.innerHTML = '<option value="">Select a column...</option>' +
+                    result.columns.map(col => `<option value="${col}">${col}</option>`).join('');
+            } else {
+                columnSelect.innerHTML = '<option value="">Error loading columns</option>';
+            }
+        }
+
+        // Update filter preview when inputs change
+        ['filter-column', 'filter-type', 'filter-value'].forEach(id => {
+            document.getElementById(id).addEventListener('input', updateFilterPreview);
+        });
+
+        function updateFilterPreview() {
+            const column = document.getElementById('filter-column').value;
+            const type = document.getElementById('filter-type').value;
+            const value = document.getElementById('filter-value').value;
+
+            const preview = document.getElementById('filter-preview');
+
+            if (column && type && value) {
+                const typeMap = {
+                    'equals': 'equals',
+                    'contains': 'contains',
+                    'starts_with': 'starts with',
+                    'ends_with': 'ends with',
+                    'not_equals': 'does not equal',
+                    'greater_than': 'is greater than',
+                    'less_than': 'is less than'
+                };
+
+                preview.innerHTML = `<strong>Filter Preview:</strong> Show rows where "${column}" ${typeMap[type]} "${value}"`;
+            } else {
+                preview.innerHTML = '<strong>Filter Preview:</strong> No filter configured';
+            }
+        }
+
+        document.getElementById('view-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            const viewData = {
+                viewName: document.getElementById('view-name').value,
+                sourceSheet: document.getElementById('source-sheet').value,
+                filterColumn: document.getElementById('filter-column').value,
+                filterType: document.getElementById('filter-type').value,
+                filterValue: document.getElementById('filter-value').value,
+                sharedWith: document.getElementById('shared-with').value,
+                notes: document.getElementById('view-notes').value
+            };
+
+            const messageDiv = document.getElementById('create-message');
+            messageDiv.innerHTML = '<div class="loading">Creating smart view...</div>';
+
+            google.script.run
+                .withSuccessHandler(handleViewCreated)
+                .withFailureHandler(showError)
+                .createSmartView(viewData);
+        });
+
+        function handleViewCreated(result) {
+            const messageDiv = document.getElementById('create-message');
+
+            if (result.success) {
+                messageDiv.innerHTML = `
+                    <div class="success">
+                        Smart view created successfully!<br>
+                        <strong>View ID:</strong> ${result.viewId}<br>
+                        <strong>Records Shared:</strong> ${result.recordsShared}
+                        <div class="view-url">${result.spreadsheetUrl}</div>
+                    </div>
+                `;
+                document.getElementById('view-form').reset();
+            } else {
+                messageDiv.innerHTML = `<div class="error">Error creating view: ${result.error}</div>`;
+            }
+        }
+
+        function loadSmartViews() {
+            document.getElementById('views-list').innerHTML = '<div class="loading">Loading smart views...</div>';
+
+            google.script.run
+                .withSuccessHandler(displaySmartViews)
+                .withFailureHandler(showError)
+                .getSmartViews();
+        }
+
+        function displaySmartViews(result) {
+            const viewsList = document.getElementById('views-list');
+
+            if (result.success) {
+                currentData.smartViews = result.views;
+
+                if (result.views && result.views.length > 0) {
+                    viewsList.innerHTML = result.views.map(view => `
+                        <div class="view-item">
+                            <h4>${view['View Name']}</h4>
+                            <p><strong>Source:</strong> ${view['Source Sheet']} | <strong>Filter:</strong> ${view['Filter Column']} ${view['Filter Type']} "${view['Filter Value']}"</p>
+                            <p><strong>Shared with:</strong> ${view['Shared With']}</p>
+                            <p><strong>Status:</strong> <span class="status-badge status-${view.Status.toLowerCase()}">${view.Status}</span></p>
+                            <p><strong>Last Sync:</strong> ${view['Last Sync'] || 'Never'}</p>
+                            <div class="view-actions">
+                                <button class="btn btn-small" onclick="syncView('${view['View ID']}')">Sync Now</button>
+                                <button class="btn btn-small btn-secondary" onclick="openView('${view['View Spreadsheet ID']}')">Open View</button>
+                                <button class="btn btn-small btn-danger" onclick="deleteView('${view['View ID']}')">Delete</button>
+                            </div>
+                        </div>
+                    `).join('');
+                } else {
+                    viewsList.innerHTML = '<div class="view-item">No smart views found. Create your first view!</div>';
+                }
+            } else {
+                viewsList.innerHTML = `<div class="error">Error loading views: ${result.error}</div>`;
+            }
+        }
+
+        function syncView(viewId) {
+            const messageDiv = document.getElementById('manage-message');
+            messageDiv.innerHTML = '<div class="loading">Syncing view...</div>';
+
+            google.script.run
+                .withSuccessHandler(handleViewSynced)
+                .withFailureHandler(showError)
+                .syncSmartView(viewId);
+        }
+
+        function handleViewSynced(result) {
+            const messageDiv = document.getElementById('manage-message');
+
+            if (result.success) {
+                messageDiv.innerHTML = `<div class="success">View synced successfully! ${result.recordsSynced} records updated.</div>`;
+                loadSmartViews(); // Refresh the list
+            } else {
+                messageDiv.innerHTML = `<div class="error">Error syncing view: ${result.error}</div>`;
+            }
+        }
+
+        function openView(spreadsheetId) {
+            window.open(`https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit`, '_blank');
+        }
+
+        function deleteView(viewId) {
+            if (confirm('Are you sure you want to delete this view? This action cannot be undone.')) {
+                const messageDiv = document.getElementById('manage-message');
+                messageDiv.innerHTML = '<div class="loading">Deleting view...</div>';
+
+                google.script.run
+                    .withSuccessHandler(handleViewDeleted)
+                    .withFailureHandler(showError)
+                    .deleteSmartView(viewId);
+            }
+        }
+
+        function handleViewDeleted(result) {
+            const messageDiv = document.getElementById('manage-message');
+
+            if (result.success) {
+                messageDiv.innerHTML = '<div class="success">View deleted successfully!</div>';
+                loadSmartViews(); // Refresh the list
+            } else {
+                messageDiv.innerHTML = `<div class="error">Error deleting view: ${result.error}</div>`;
+            }
+        }
+
+        function syncAllViews() {
+            const activeTab = document.querySelector('.tab-content.active');
+            const messageDiv = activeTab.querySelector('[id$="-message"]');
+
+            if (messageDiv) {
+                messageDiv.innerHTML = '<div class="loading">Syncing all views...</div>';
+            }
+
+            google.script.run
+                .withSuccessHandler(handleAllViewsSynced)
+                .withFailureHandler(showError)
+                .syncAllViews();
+        }
+
+        function handleAllViewsSynced(result) {
+            const activeTab = document.querySelector('.tab-content.active');
+            const messageDiv = activeTab.querySelector('[id$="-message"]');
+
+            if (messageDiv) {
+                if (result.success) {
+                    messageDiv.innerHTML = `<div class="success">${result.message}</div>`;
+                } else {
+                    messageDiv.innerHTML = `<div class="error">Error syncing views: ${result.error}</div>`;
+                }
+            }
+
+            // Refresh current view data
+            if (document.getElementById('manage').classList.contains('active')) {
+                loadSmartViews();
+            }
+            if (document.getElementById('dashboard').classList.contains('active')) {
+                loadDashboard();
+            }
+        }
+
+        function loadSettings() {
+            google.script.run
+                .withSuccessHandler(displaySettings)
+                .withFailureHandler(showError)
+                .getSystemStatus();
+        }
+
+        function displaySettings(result) {
+            if (result.success) {
+                const status = result.status;
+                const indicator = document.getElementById('sync-indicator');
+                const statusText = document.getElementById('sync-status-text');
+                const toggleBtn = document.getElementById('toggle-sync-btn');
+                const systemInfo = document.getElementById('system-info');
+
+                // Update sync status indicator
+                if (status.autoSyncEnabled) {
+                    indicator.classList.add('enabled');
+                    statusText.textContent = 'Auto-sync is enabled (every hour)';
+                    toggleBtn.textContent = 'Disable Auto-Sync';
+                    toggleBtn.className = 'btn btn-danger';
+                } else {
+                    indicator.classList.remove('enabled');
+                    statusText.textContent = 'Auto-sync is disabled';
+                    toggleBtn.textContent = 'Enable Auto-Sync';
+                    toggleBtn.className = 'btn btn-success';
+                }
+
+                // Update system info
+                systemInfo.innerHTML = `
+                    <p><strong>Master Sheet ID:</strong> ${status.masterSheetId}</p>
+                    <p><strong>Total Views:</strong> ${status.totalViews}</p>
+                    <p><strong>Active Views:</strong> ${status.activeViews}</p>
+                    <p><strong>Last Auto-Sync:</strong> ${status.lastSync || 'Never'}</p>
+                `;
+
+                currentData.systemStatus = status;
+            }
+        }
+
+        function toggleAutoSync() {
+            const isEnabled = currentData.systemStatus && currentData.systemStatus.autoSyncEnabled;
+            const messageDiv = document.getElementById('settings-message');
+
+            messageDiv.innerHTML = '<div class="loading">Updating auto-sync settings...</div>';
+
+            if (isEnabled) {
+                google.script.run
+                    .withSuccessHandler(handleSyncToggled)
+                    .withFailureHandler(showError)
+                    .disableAutoSync();
+            } else {
+                google.script.run
+                    .withSuccessHandler(handleSyncToggled)
+                    .withFailureHandler(showError)
+                    .enableAutoSync();
+            }
+        }
+
+        function handleSyncToggled(result) {
+            const messageDiv = document.getElementById('settings-message');
+
+            if (result.success) {
+                messageDiv.innerHTML = '<div class="success">Auto-sync settings updated successfully!</div>';
+                loadSettings(); // Refresh settings
+            } else {
+                messageDiv.innerHTML = `<div class="error">Error updating settings: ${result.error}</div>`;
+            }
+        }
+
+        function refreshDashboard() {
+            document.getElementById('system-status').innerHTML = '<div class="loading">Loading system status...</div>';
+            loadDashboard();
+        }
+
+        function showError(error) {
+            console.error('Error:', error);
+            const activeTab = document.querySelector('.tab-content.active');
+            const messageDiv = activeTab.querySelector('[id$="-message"]') || activeTab;
+
+            if (messageDiv) {
+                messageDiv.innerHTML = `<div class="error">An error occurred: ${error.toString()}</div>`;
+            }
+        }
+
+        // Load dashboard on page load
+        window.addEventListener('load', function() {
+            loadDashboard();
+        });
+    </script>
+</body>
+</html>
