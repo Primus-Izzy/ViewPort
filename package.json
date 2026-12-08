@@ -1,0 +1,35 @@
+{
+  "name": "viewport",
+  "displayName": "ViewPort",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Create smart views of a master sheet: filtered copies with only the columns you choose, shared view-only on request, kept in sync automatically and emailed on a schedule.",
+  "license": "MIT",
+  "type": "module",
+  "homepage": "https://primus-izzy.github.io/ViewPort/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Primus-Izzy/ViewPort.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Primus-Izzy/ViewPort/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "check": "node tools/check-addon.mjs src",
+    "test": "node --test \"test/*.test.mjs\"",
+    "test:ui": "node --test \"test-ui/*.test.mjs\"",
+    "deploy": "node tools/deploy.mjs"
+  },
+  "devDependencies": {
+    "@google/clasp": "^3.4.1",
+    "@types/google-apps-script": "^2.0.18",
+    "acorn": "^8.19.0",
+    "acorn-walk": "^8.3.5",
+    "globals": "^15.15.0",
+    "playwright": "^1.63.0",
+    "typescript": "^5.9.3"
+  }
+}

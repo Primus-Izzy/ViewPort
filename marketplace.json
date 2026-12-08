@@ -1,0 +1,78 @@
+{
+  "name": "ViewPort",
+  "tagline": "Share filtered slices of a sheet as separate, synced spreadsheets",
+  "shortDescription": "Create smart views of a master sheet: filtered copies with only the columns you choose, shared view-only on request, kept in sync automatically and emailed on a schedule.",
+  "description": "ViewPort lets you share part of a spreadsheet without sharing all of it. You define a smart view with a filter (for example, rows where Owner equals ana@example.com) and, if you like, the columns it may show. ViewPort writes the matching rows into a new spreadsheet that it creates in your Drive. Columns you leave out are never written there, so nobody can unhide them.\\n\\nSharing is optional and defaults to view only. Comment or edit access has to be chosen on purpose, and every share asks you to confirm the recipient and access level first. You can remove a recipient's access later without deleting the view.\\n\\nViews can be synced by hand, every hour with auto-sync, or on a daily, weekly or monthly schedule at an hour you choose in the spreadsheet's time zone. Scheduled distribution emails each recipient the links to the views already shared with them; it never grants access to anyone new.\\n\\nThe configuration, sync log and access records are kept in three hidden sheets of your spreadsheet. ViewPort never overwrites a sheet or file it did not create: before it refreshes, clears or trashes a view it checks that the file is the view it made.",
+  "category": "Administration & management",
+  "features": [
+    "Smart views: filtered copies of a sheet in their own spreadsheets (equals, contains, starts with, ends with, not equals, greater than, less than)",
+    "Column-level permissions: columns you leave out are never written into a view",
+    "Optional sharing, view only by default, with an explicit confirmation before anything is shared",
+    "Remove a recipient's access without deleting the view",
+    "Manual sync, hourly auto-sync, or scheduled daily, weekly or monthly distribution by email",
+    "Dashboard with system status and recent activity; hidden sheets keep the configuration and log",
+    "Safe by design: copied text is never turned into formulas and files ViewPort did not create are never changed or trashed"
+  ],
+  "howToUse": [
+    "Open Extensions > ViewPort > Open Dashboard (Setup Smart Views creates the hidden sheets; creating a view does it automatically).",
+    "On Create View, choose the source sheet, the filter, and optionally the columns to include.",
+    "Optionally enter an email address and an access level (view only is recommended) and confirm the share.",
+    "On Manage Views, sync, open, remove access or delete a view.",
+    "On Settings, turn on hourly auto-sync or set a daily, weekly or monthly distribution schedule.",
+    "Extensions > ViewPort > Sync All Views refreshes every active view at once."
+  ],
+  "scopes": [
+    {
+      "scope": "https://www.googleapis.com/auth/spreadsheets",
+      "why": "Reads the source sheets of the spreadsheet you use ViewPort in, creates the view spreadsheets, and opens them again to refresh their data. Needed because the views are separate spreadsheets (the current-spreadsheet-only scope cannot create or open other files)."
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/script.container.ui",
+      "why": "Shows the ViewPort menu and sidebar inside Google Sheets."
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/script.scriptapp",
+      "why": "Creates and removes the time-driven triggers for hourly auto-sync and scheduled distribution (at most one of each per user and spreadsheet)."
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/drive.file",
+      "why": "Shares a view spreadsheet with the person you choose at the access level you confirm, removes that access on request, and moves a view's spreadsheet to the trash when you delete the view. This scope reaches only files ViewPort created, and ViewPort checks that a view is its own before each change."
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/script.send_mail",
+      "why": "Sends the scheduled or on-demand distribution email, from your own account, to the recipients of views you have already shared. Plain text with links; no attachments."
+    }
+  ],
+  "dataUse": [
+    "ViewPort reads the sheets you pick as the source of a view and copies the matching rows and chosen columns into a new spreadsheet in your Drive.",
+    "If you enter an email address and confirm, that spreadsheet is shared with that address at the chosen access level; that is the only way data leaves your spreadsheet.",
+    "The view configuration, sync log and access records are kept in three hidden sheets of your spreadsheet; the auto-sync flag, schedule and trigger ids are kept in your user properties.",
+    "Distribution emails contain view names, the included columns, the last sync time and a link; they are sent from your account only to addresses a view is already shared with.",
+    "No data is sent to any service other than Google, and ViewPort collects no analytics."
+  ],
+  "externalServices": [],
+  "keywords": [
+    "share filtered data",
+    "smart views",
+    "filtered copy",
+    "column permissions",
+    "sync",
+    "scheduled email",
+    "google sheets sharing",
+    "data distribution",
+    "view only",
+    "master sheet"
+  ],
+  "screenshot": {
+    "open": "showSidebar",
+    "sheet": "Projects (example data)",
+    "setup": [
+      {
+        "eval": "(function () {\n  var ss = SpreadsheetApp.getActive();\n  var sheet = ss.getSheets()[0];\n  sheet.setName('Projects (example data)');\n  sheet.clear();\n  sheet.getRange(1, 1, 7, 4).setValues([['Task (example)', 'Owner', 'Status', 'Budget'], ['Launch page', 'ana@example.com', 'Open', 1200], ['Press kit', 'ben@example.com', 'Open', 300], ['Pricing review', 'ana@example.com', 'Done', 0], ['Vendor contract', 'cy@example.com', 'Open', 8000], ['Newsletter', 'ana@example.com', 'Open', 150], ['Audit prep', 'ben@example.com', 'Done', 2500]]);\n  sheet.getRange(1, 1, 1, 4).setFontWeight('bold');\n  createSmartView({ viewName: 'Ana - open tasks (example)', sourceSheet: 'Projects (example data)', filterColumn: 'Owner', filterType: 'equals', filterValue: 'ana@example.com', columns: ['Task (example)', 'Owner', 'Status'], sharedWith: 'ana@example.com', accessLevel: 'view', shareConfirmed: true });\n  createSmartView({ viewName: 'Ben - tasks (example)', sourceSheet: 'Projects (example data)', filterColumn: 'Owner', filterType: 'equals', filterValue: 'ben@example.com' });\n  sheet.activate();\n})()"
+      }
+    ],
+    "clicks": [
+      ".tab[data-tab=\"manage\"]"
+    ]
+  }
+}

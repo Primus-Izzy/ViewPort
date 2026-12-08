@@ -39,7 +39,7 @@
 
         .tab {
             flex: 1;
-            padding: 12px 8px;
+            padding: 10px 4px;
             text-align: center;
             background-color: #f8f9fa;
             border: none;
@@ -47,7 +47,7 @@
             border-right: 1px solid #ddd;
             font-size: 11px;
             font-weight: 500;
-            white-space: nowrap;
+            white-space: normal;
             transition: all 0.3s ease;
         }
 
@@ -284,6 +284,12 @@
             gap: 10px;
         }
 
+        @media (max-width: 380px) {
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
         .info-box {
             background-color: #e3f2fd;
             padding: 10px;
@@ -339,10 +345,10 @@
     </div>
 
     <div class="tabs">
-        <button class="tab active" onclick="showTab('dashboard')">Dashboard</button>
-        <button class="tab" onclick="showTab('create')">Create View</button>
-        <button class="tab" onclick="showTab('manage')">Manage Views</button>
-        <button class="tab" onclick="showTab('settings')">Settings</button>
+        <button class="tab active" data-tab="dashboard" onclick="showTab('dashboard')">Dashboard</button>
+        <button class="tab" data-tab="create" onclick="showTab('create')">Create View</button>
+        <button class="tab" data-tab="manage" onclick="showTab('manage')">Manage Views</button>
+        <button class="tab" data-tab="settings" onclick="showTab('settings')">Settings</button>
     </div>
 
     <div id="dashboard" class="tab-content active">
@@ -354,6 +360,7 @@
         <h3>Recent Activity</h3>
         <div id="recent-activity" class="loading">Loading recent activity...</div>
 
+        <div id="dashboard-message"></div>
         <button class="btn" onclick="refreshDashboard()">Refresh Dashboard</button>
         <button class="btn btn-success" onclick="syncAllViews()">Sync All Views Now</button>
     </div>
@@ -415,7 +422,7 @@
                     <option value="">Select a source sheet first...</option>
                 </select>
                 <div class="info-box" style="margin-top: 8px;">
-                    Select nothing to include every column. Columns you leave out are never written into the view spreadsheet at all, so the recipient cannot unhide them.
+                    Select nothing to include every column (hold Ctrl or Cmd to select several). Columns you leave out are never written into the view spreadsheet at all, so the recipient cannot unhide them.
                 </div>
                 <button type="button" class="btn btn-secondary" onclick="clearColumnSelection()">Include all columns</button>
             </div>
@@ -531,8 +538,9 @@
             // Show selected tab content
             document.getElementById(tabName).classList.add('active');
 
-            // Add active class to clicked tab
-            event.target.classList.add('active');
+            // Mark the tab button (also when the tab is opened from code)
+            const button = document.querySelector('.tab[data-tab="' + tabName + '"]');
+            if (button) button.classList.add('active');
 
             // Load data for specific tabs
             if (tabName === 'dashboard') {
@@ -807,9 +815,10 @@
                             <p><strong>Status:</strong> <span class="status-badge status-${escapeHtml(String(view.Status || '').toLowerCase())}">${escapeHtml(view.Status)}</span></p>
                             <p><strong>Last Sync:</strong> ${escapeHtml(view['Last Sync'] || 'Never')}</p>
                             <div class="view-actions">
-                                <button class="btn btn-small" onclick="syncView('${escapeHtml(view['View ID'])}')">Sync Now</button>
-                                <button class="btn btn-small btn-secondary" onclick="openView('${escapeHtml(view['View Spreadsheet ID'])}')">Open View</button>
-                                <button class="btn btn-small btn-danger" onclick="deleteView('${escapeHtml(view['View ID'])}')">Delete</button>
+                                <button class="btn btn-small" data-action="sync" data-id="${escapeHtml(view['View ID'])}">Sync Now</button>
+                                <button class="btn btn-small btn-secondary" data-action="open" data-sheet="${escapeHtml(view['View Spreadsheet ID'])}">Open View</button>
+                                ${view['Shared With'] ? `<button class="btn btn-small btn-secondary" data-action="revoke" data-id="${escapeHtml(view['View ID'])}">Revoke access</button>` : ''}
+                                <button class="btn btn-small btn-danger" data-action="delete" data-id="${escapeHtml(view['View ID'])}">Delete</button>
                             </div>
                         </div>
                     `).join('');
@@ -819,6 +828,33 @@
             } else {
                 viewsList.innerHTML = `<div class="error">Error loading views: ${escapeHtml(result.error)}</div>`;
             }
+        }
+
+        // Buttons carry the view id in a data attribute (no ids inside inline JavaScript)
+        document.getElementById('views-list').addEventListener('click', function (e) {
+            const button = e.target.closest ? e.target.closest('button[data-action]') : null;
+            if (!button) return;
+            const action = button.getAttribute('data-action');
+            const id = button.getAttribute('data-id');
+            if (action === 'sync') syncView(id);
+            else if (action === 'open') openView(button.getAttribute('data-sheet'));
+            else if (action === 'revoke') revokeView(id);
+            else if (action === 'delete') deleteView(id);
+        });
+
+        function revokeView(viewId) {
+            if (!confirm('Remove the recipient\'s access to this view? The view and its data stay.')) return;
+            const messageDiv = document.getElementById('manage-message');
+            messageDiv.innerHTML = '<div class="loading">Removing access...</div>';
+            google.script.run
+                .withSuccessHandler(function (result) {
+                    messageDiv.innerHTML = result.success
+                        ? `<div class="success">${escapeHtml(result.message)}</div>`
+                        : `<div class="error">${escapeHtml(result.error)}</div>`;
+                    loadSmartViews();
+                })
+                .withFailureHandler(showError)
+                .revokeViewAccess(viewId);
         }
 
         function syncView(viewId) {
@@ -963,6 +999,29 @@
 
         function distributeNow() {
             const messageDiv = document.getElementById('distribution-message');
+            messageDiv.innerHTML = '<div class="loading">Checking recipients...</div>';
+            google.script.run
+                .withSuccessHandler(function (info) {
+                    if (!info || !info.success) {
+                        messageDiv.innerHTML = `<div class="error">${escapeHtml((info && info.error) || 'Could not read the recipients.')}</div>`;
+                        return;
+                    }
+                    if (!info.recipients.length) {
+                        messageDiv.innerHTML = '<div class="error">No active view is shared with anyone, so there is nothing to email.</div>';
+                        return;
+                    }
+                    if (!confirm('Sync all views and email ' + info.recipients.length + ' recipient(s)?\n\n' + info.recipients.join('\n'))) {
+                        messageDiv.innerHTML = '';
+                        return;
+                    }
+                    sendDistribution();
+                })
+                .withFailureHandler(showError)
+                .getDistributionRecipients();
+        }
+
+        function sendDistribution() {
+            const messageDiv = document.getElementById('distribution-message');
             messageDiv.innerHTML = '<div class="loading">Syncing and distributing views...</div>';
 
             google.script.run
@@ -1005,6 +1064,8 @@
                 `;
 
                 currentData.systemStatus = status;
+            } else {
+                document.getElementById('settings-message').innerHTML = `<div class="error">${escapeHtml(result.error)}</div>`;
             }
         }
 
